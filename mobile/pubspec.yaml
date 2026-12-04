@@ -1,0 +1,30 @@
+name: chinese_app
+description: Offline-first Chinese learning Android app (HSK, SRS, Pinyin, Hanzi writing).
+publish_to: 'none'
+version: 1.9.0+14
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  sqflite: ^2.4.1
+  path: ^1.9.0
+  shared_preferences: ^2.3.3
+  audioplayers: ^6.1.0
+  speech_to_text: ^7.0.0
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.0
+  google_sign_in: ^6.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/sfx/

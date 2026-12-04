@@ -1,0 +1,61 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: chinese_app_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-chapp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chapp_secret_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-chinese_app}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # NOTE: PostgreSQL port is intentionally NOT exposed publicly.
+    # Only bind to 127.0.0.1:15432 for local debugging (avoids Windows port 5432 conflicts)
+    ports:
+      - "127.0.0.1:15432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-chapp} -d ${POSTGRES_DB:-chinese_app}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chinese_app_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-chapp}:${POSTGRES_PASSWORD:-chapp_secret_change_me}@db:5432/${POSTGRES_DB:-chinese_app}
+      JWT_SECRET: ${JWT_SECRET:-replace_this_with_a_long_random_secret_key}
+      JWT_ACCESS_EXPIRE_MINUTES: ${JWT_ACCESS_EXPIRE_MINUTES:-60}
+      JWT_REFRESH_EXPIRE_DAYS: ${JWT_REFRESH_EXPIRE_DAYS:-30}
+      AUTO_SEED_HSK1: ${AUTO_SEED_HSK1:-true}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-20}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    volumes:
+      - ./backend/static:/app/static
+      - ./backend/scripts:/app/scripts:ro
+      - ./backend/data_raw:/app/data_raw:ro
+    ports:
+      - "8000:8000"
+
+  # Optional: attach your custom domain (e.g. https://api.yourdomain.com) via Cloudflare Tunnel
+  # Run with: docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: chinese_app_tunnel
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    depends_on:
+      - api
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+
+volumes:
+  pgdata:
